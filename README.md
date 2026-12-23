@@ -10,6 +10,12 @@ and two Python functions.
 This is an unofficial port, not affiliated with Cloudy. It was made for
 [Buddy](https://github.com/Aduneer/orbuddy), a local AI companion that speaks with it.
 
+
+
+https://github.com/user-attachments/assets/67dad28e-9490-4a2a-ab95-28f4abde8c03
+
+
+
 ## What you need
 
 - Windows with an NVIDIA card and a current driver.
