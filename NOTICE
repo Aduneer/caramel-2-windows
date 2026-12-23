@@ -1,0 +1,20 @@
+Caramel-2
+Copyright 2026 Cloudy Softwares Inc. (https://cloudy.so)
+
+This product includes the Caramel-2 model weights and inference code developed by
+Cloudy (https://cloudy.so).
+
+Licensed under the Apache License, Version 2.0. Any redistribution, modification,
+fine-tune, or commercial deployment of Caramel-2 or its derivatives must retain
+this NOTICE file and credit Cloudy (https://cloudy.so) as required by Section 4(d)
+of the Apache License, Version 2.0.
+
+Distilled from VoxCPM2 by OpenBMB (Apache License 2.0).
+
+----
+
+Modified version (unofficial, not affiliated with Cloudy): Cloudy's inference code
+for Apple MLX (caramel.py) has been ported to PyTorch (caramel_torch.py), so that
+it runs on an NVIDIA card on Windows. The server, the web page and the scripts
+around it are additions. The model weights are not changed and not included here;
+download.py fetches them from Cloudy's own repository.

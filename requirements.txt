@@ -1,0 +1,12 @@
+# Install torch first, from PyTorch's own index (see README.md): the one on PyPI has no CUDA on Windows.
+safetensors==0.6.2
+tokenizers==0.22.2
+numpy==2.2.6
+scipy==1.15.3
+typing-extensions==4.16.0
+sympy==1.14.0
+networkx==3.7
+jinja2==3.1.6
+fsspec==2026.9.0
+filelock==4.7.0
+setuptools==84.2.1

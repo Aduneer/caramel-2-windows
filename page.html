@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Caramel-2</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: light dark; --bg: #fbf7f2; --card: #fff; --text: #241c15; --soft: #6d6055; --line: #cfc3b6;
+          --accent: #8a4b12; --on-accent: #fff; --bad: #a4231c; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #17130f; --card: #221c17; --text: #f1e9e0; --soft: #b7a99b; --line: #4a3f35;
+            --accent: #e5a55c; --on-accent: #241500; --bad: #ff9c92; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 1.5rem 1rem; background: var(--bg); color: var(--text);
+         font: 1rem/1.5 system-ui, "Segoe UI", sans-serif; }
+  main { max-width: 34rem; margin: 0 auto; }
+  h1 { font-size: 1.5rem; margin: 0 0 .25rem; }
+  label { display: block; font-weight: 600; margin: 1rem 0 .25rem; }
+  textarea, select, button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line);
+                             border-radius: .5rem; padding: .5rem .75rem; }
+  textarea, select { width: 100%; }
+  textarea { min-height: 7rem; resize: vertical; }
+  .hint, footer { color: var(--soft); font-size: .875rem; }
+  .row { display: flex; flex-wrap: wrap; gap: 0 .75rem; }
+  .row > div { flex: 1 1 9rem; }
+  .buttons { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.25rem; }
+  button { cursor: pointer; min-width: 6rem; }
+  button.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+  button:disabled { opacity: .45; cursor: default; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  #status { margin: 1rem 0 0; font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
+  #status.bad { color: var(--bad); }
+  #stats { margin: .25rem 0 0; min-height: 1.5em; }
+  footer { margin-top: 2rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Caramel-2</h1>
+  <p class="hint">Text to speech on your own graphics card. English only.</p>
+  <form id="form">
+    <label for="text">Text</label>
+    <textarea id="text" maxlength="400" aria-describedby="hint">Hello, nice to meet you. &lt;p:500&gt; What should we make today?</textarea>
+    <div class="hint" id="hint">Up to 400 characters. Pauses: &lt;p:200&gt; &lt;p:500&gt; &lt;p:900&gt;. Ctrl+Enter plays, Esc stops.</div>
+    <div class="row">
+      <div>
+        <label for="voice">Voice</label>
+        <select id="voice">
+          <option value="caramel-2-female">Female</option>
+          <option value="caramel-2-male">Male</option>
+        </select>
+      </div>
+      <div>
+        <label for="style">Style</label>
+        <select id="style">
+          <option value="normal">Normal</option>
+          <option value="thinking">Thinking</option>
+          <option value="happy">Happy</option>
+          <option value="excited">Excited</option>
+          <option value="serious">Serious</option>
+          <option value="shout">Shout</option>
+        </select>
+      </div>
+      <div>
+        <label for="steps">Quality</label>
+        <select id="steps">
+          <option value="10">10 steps (faster)</option>
+          <option value="16">16 steps (slower)</option>
+        </select>
+      </div>
+    </div>
+    <div class="buttons">
+      <button type="submit" class="main" id="play" disabled>Play</button>
+      <button type="button" id="stop" disabled>Stop</button>
+      <button type="button" id="save" disabled>Save as WAV</button>
+    </div>
+  </form>
+  <p id="status" role="status">Connecting...</p>
+  <p id="stats" class="hint" aria-live="polite"></p>
+  <footer>Voice model: Caramel-2 by Cloudy (cloudy.so). Unofficial Windows port.</footer>
+</main>
+<script>
+"use strict";
+const RATE = 48000;
+const $ = id => document.getElementById(id);
+const GONE = "The server isn't running. It stops by itself after 10 idle minutes: start it again (start.cmd).";
+let ready = false, run = null, saved = null, asking = false;
+
+function status(text, bad) {
+  $("status").textContent = text;
+  $("status").className = bad ? "bad" : "";
+}
+
+function buttons() {
+  $("play").disabled = !ready || run !== null;
+  $("stop").disabled = run === null;
+  $("save").disabled = saved === null || run !== null;
+}
+
+// Asks until the model is there, then stops asking: every /health would put off the server's idle exit.
+async function watch(message) {
+  if (asking) return;
+  asking = true;
+  ready = false;
+  buttons();
+  const from = Date.now();
+  let seen = false;
+  while (!ready) {
+    try {
+      const r = await fetch("/health", { cache: "no-store" });
+      const body = await r.text();
+      if (r.ok) {
+        ready = true;
+        status("Ready.");
+      } else if (r.status === 503) {
+        seen = true;
+        message = null;
+        status("Loading the model (" + Math.round((Date.now() - from) / 1000) + " s). This can take a minute or more.");
+      } else {
+        status(body, true);
+        break;
+      }
+    } catch (e) {
+      // keep a load error that was already shown: the server exits after it
+      if (!$("status").classList.contains("bad")) {
+        status(message || (seen ? "The server stopped while loading. Its console window says why." : GONE), true);
+      }
+    }
+    buttons();
+    if (!ready) await new Promise(done => setTimeout(done, 1000));
+  }
+  asking = false;
+  buttons();
+}
+
+function finish(mine) {
+  if (run !== mine) return;
+  run = null;
+  mine.abort.abort();
+  mine.audio.close();
+  buttons();
+}
+
+function playPiece(mine, bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
+  const buffer = mine.audio.createBuffer(1, bytes.length / 2, RATE);
+  const samples = buffer.getChannelData(0);
+  for (let i = 0; i < samples.length; i++) samples[i] = view.getInt16(i * 2, true) / 32768;
+  const source = mine.audio.createBufferSource();
+  source.buffer = buffer;
+  source.connect(mine.audio.destination);
+  mine.next = Math.max(mine.next, mine.audio.currentTime + 0.02);
+  source.start(mine.next);
+  mine.next += buffer.duration;
+  mine.last = source;
+}
+
+async function play() {
+  const text = $("text").value.trim();
+  if (!ready || run) return;
+  if (!text) { status("Type something first.", true); return; }
+  const mine = run = { abort: new AbortController(), audio: new AudioContext({ sampleRate: RATE }), next: 0, last: null };
+  saved = null;
+  buttons();
+  $("stop").focus();
+  $("stats").textContent = "";
+  status("Speaking...");
+  const pieces = [];
+  const started = performance.now();
+  let first = null, size = 0, carry = new Uint8Array(0);
+  try {
+    const r = await fetch("/stream", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, voice: $("voice").value, style: $("style").value, steps: Number($("steps").value) }),
+      signal: mine.abort.signal
+    });
+    if (!r.ok) throw new Error(await r.text() || "the server answered " + r.status);
+    const reader = r.body.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const all = new Uint8Array(carry.length + value.length);
+      all.set(carry);
+      all.set(value, carry.length);
+      const even = all.length - all.length % 2;       // a sample is two bytes, and may be cut in half
+      carry = all.slice(even);
+      if (!even) continue;
+      if (first === null) first = performance.now();
+      const piece = all.subarray(0, even);
+      pieces.push(piece);
+      size += even;
+      playPiece(mine, piece);
+    }
+    if (!size) throw new Error("No sound came back. The server's console window may say why.");
+  } catch (e) {
+    if (run !== mine) return;                         // stopped by hand
+    finish(mine);
+    if (e instanceof TypeError) {                     // fetch and read: the connection failed
+      status(GONE, true);
+      watch(GONE);
+    } else {
+      status(e.message, true);
+    }
+    return;
+  }
+  if (run !== mine) return;
+  const took = (performance.now() - started) / 1000, long = size / 2 / RATE;
+  saved = wavFile(pieces, size);
+  $("stats").textContent = "First sound after " + ((first - started) / 1000).toFixed(2) + " s. " +
+    (long / took).toFixed(1) + "x real time (" + long.toFixed(1) + " s of speech in " + took.toFixed(1) + " s).";
+  const over = () => { if (run === mine) { finish(mine); status("Ready."); $("play").focus(); } };
+  mine.last.onended = over;
+  if (mine.audio.currentTime >= mine.next) over();
+}
+
+function wavFile(pieces, size) {
+  const head = new DataView(new ArrayBuffer(44));
+  const word = (at, s) => [...s].forEach((c, i) => head.setUint8(at + i, c.charCodeAt(0)));
+  word(0, "RIFF"); head.setUint32(4, 36 + size, true); word(8, "WAVE");
+  word(12, "fmt "); head.setUint32(16, 16, true); head.setUint16(20, 1, true); head.setUint16(22, 1, true);
+  head.setUint32(24, RATE, true); head.setUint32(28, RATE * 2, true); head.setUint16(32, 2, true);
+  head.setUint16(34, 16, true); word(36, "data"); head.setUint32(40, size, true);
+  return new Blob([head, ...pieces], { type: "audio/wav" });
+}
+
+function stop() {
+  if (!run) return;
+  finish(run);
+  status("Stopped.");
+  $("play").focus();
+}
+
+$("form").addEventListener("submit", e => { e.preventDefault(); play(); });
+$("stop").addEventListener("click", stop);
+$("save").addEventListener("click", () => {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(saved);
+  link.download = "caramel.wav";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") stop();
+  if (e.key === "Enter" && e.ctrlKey) { e.preventDefault(); play(); }
+});
+watch();
+</script>
+</body>
+</html>
