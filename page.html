@@ -198,7 +198,9 @@ async function play() {
   } catch (e) {
     if (run !== mine) return;                         // stopped by hand
     finish(mine);
-    if (e instanceof TypeError) {                     // fetch and read: the connection failed
+    if (size && e instanceof TypeError) {             // it began, so the server was there
+      status("The line broke off before its end. The server's console window says why.", true);
+    } else if (e instanceof TypeError) {              // fetch and read: the connection failed
       status(GONE, true);
       watch(GONE);
     } else {
@@ -209,7 +211,7 @@ async function play() {
   if (run !== mine) return;
   const took = (performance.now() - started) / 1000, long = size / 2 / RATE;
   saved = wavFile(pieces, size);
-  $("stats").textContent = "First sound after " + ((first - started) / 1000).toFixed(2) + " s. " +
+  $("stats").textContent = "First audio received after " + ((first - started) / 1000).toFixed(2) + " s. " +
     (long / took).toFixed(1) + "x real time (" + long.toFixed(1) + " s of speech in " + took.toFixed(1) + " s).";
   const over = () => { if (run === mine) { finish(mine); status("Ready."); $("play").focus(); } };
   mine.last.onended = over;

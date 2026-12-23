@@ -38,6 +38,7 @@ STYLES = ("normal", "thinking", "happy", "excited", "serious", "shout")
 SEED = 697
 MAX_CHARS = 400
 MAX_BODY = 65536                        # bytes in a request
+MAX_WAITING = 8                         # lines that may wait their turn
 NEW_CARD = 10                           # CUDA "compute capability" from which a card needs a CUDA 13 build (RTX 50)
 TORCH_CU130 = (r".\.venv\Scripts\python.exe -m pip install --force-reinstall torch==2.14.1 "
                "--index-url https://download.pytorch.org/whl/cu130")
@@ -62,9 +63,10 @@ class Leveler:
         n = len(y) // 960                       # 20 ms: only those with speech in them count
         frames = self.frames
         frames.extend(np.mean(y[:n * 960].reshape(n, 960) ** 2, axis=1))
-        loud = [f for f in frames if f > max(frames) * 0.03]
+        peak = max(frames, default=0)
+        loud = [f for f in frames if f > peak * 0.03]
         heard = len(loud) * 0.02
-        own = min(6.0, max(0.7, 0.14 / (np.sqrt(np.mean(loud)) or 1e-9))) if max(frames, default=0) > 1e-6 else self.usual
+        own = min(6.0, max(0.7, 0.14 / (np.sqrt(np.mean(loud)) or 1e-9))) if peak > 1e-6 else self.usual
         to = float(np.exp((np.log(self.usual) * 0.4 + np.log(own) * heard) / (0.4 + heard)))
         ramp = np.linspace(self.gain or to, to, len(y))
         self.gain = to
@@ -163,7 +165,18 @@ def wav(pcm):
 
 
 def say(engine, text, voice=VOICES[0], style="normal", steps=16, seed=SEED):
-    """One line -> the bytes of a WAV file. `engine` is what load() gave."""
+    """One line -> the bytes of a WAV file. `engine` is what load() gave. ValueError says what can't be said."""
+    text = text.strip()
+    if not text:
+        raise ValueError("there is no text")
+    if len(text) > MAX_CHARS:
+        raise ValueError(f"the text is too long: {len(text)} characters, up to {MAX_CHARS} work")
+    if voice not in VOICES:
+        raise ValueError("voice must be one of: " + ", ".join(VOICES))
+    if style not in STYLES:
+        raise ValueError("style must be one of: " + ", ".join(STYLES))
+    if steps not in range(4, 17):
+        raise ValueError("steps must be a whole number from 4 to 16")
     return wav(b"".join(speak_pieces(engine, text, voice, style, steps, Leveler(), seed=seed)))
 
 
@@ -195,16 +208,20 @@ def main():
     hosts = {f"127.0.0.1:{args.port}", f"localhost:{args.port}"}
     origins = {"http://" + h for h in hosts}
     page = (HERE / "page.html").read_bytes()
-    jobs = queue.Queue()
+    jobs = queue.Queue(MAX_WAITING)
     last_used = time.monotonic()
     health = (503, "loading")           # (200, "ok") once the model is there; (500, why) if it can't load
     stream_gain = {}                    # per voice and tone: the level the last streamed line needed
 
     class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"       # for a stream in chunks: only a whole one gets the closing chunk
+        timeout = 30                        # seconds a client may leave its connection hanging
+
         def _send(self, code, body, ctype="text/plain; charset=utf-8", headers=()):
             self.send_response(code)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
+            self.send_header("Connection", "close")
             for name, value in headers:
                 self.send_header(name, value)
             self.end_headers()
@@ -267,7 +284,11 @@ def main():
                 self._send(503, b"the model is still loading")
                 return
             job = Job(self.path[1:], text, voice, style, steps)
-            jobs.put(job)
+            try:
+                jobs.put_nowait(job)
+            except queue.Full:
+                self._send(503, b"busy: too many lines are waiting already, try again in a moment")
+                return
             first = job.out.get()           # the file, or a stream's first piece: an error can still be told
             if isinstance(first, Exception):
                 self._send(500, explain(first).encode())
@@ -279,13 +300,18 @@ def main():
                 self.send_response(200)
                 self.send_header("Content-Type", "application/octet-stream")
                 self.send_header("X-Rate", "48000")
+                self.send_header("Connection", "close")
+                chunked = self.request_version != "HTTP/1.0"
+                if chunked:
+                    self.send_header("Transfer-Encoding", "chunked")
                 self.end_headers()
                 item = first
                 while item is not None and not isinstance(item, Exception):
-                    self.wfile.write(item)
-                    self.wfile.flush()
+                    self.wfile.write(b"%x\r\n%b\r\n" % (len(item), item) if chunked else item)
                     item = job.out.get()
-            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                if item is None and chunked:       # after an error it's left out: the client sees the line broke off
+                    self.wfile.write(b"0\r\n\r\n")
+            except OSError:
                 job.cancel = True                  # the client stopped listening
 
         def log_message(self, *a):
@@ -307,12 +333,12 @@ def main():
         if job.kind == "speak":
             job.out.put(wav(b"".join(pieces)))
         print(f"[voice] {job.kind}: {total / 48000:.1f} s in {time.monotonic() - t:.1f} s, "
-              f"{job.voice} {job.style}: {job.text[:60]}", flush=True)
+              f"{job.voice} {job.style}", flush=True)
 
     def idle_exit():
         while True:
             time.sleep(min(15, args.ttl))
-            if time.monotonic() - last_used > args.ttl:
+            if not jobs.unfinished_tasks and time.monotonic() - last_used > args.ttl:
                 print("[voice] idle, stopping to free the graphics card", flush=True)
                 os._exit(0)
 
@@ -359,6 +385,7 @@ def main():
             if job.kind == "stream":
                 job.out.put(None)
             last_used = time.monotonic()
+            jobs.task_done()
 
 
 if __name__ == "__main__":

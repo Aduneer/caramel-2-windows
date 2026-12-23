@@ -119,23 +119,25 @@ In the text:
 
 ## Who can reach the server
 
-It listens on `127.0.0.1` only, so other computers can't. It refuses requests that come from other websites in your
-browser. It has no password: any program on your computer can use it.
+It listens on `127.0.0.1` only, so other computers can't. Other websites in your browser can't make it speak, stop it or
+read its answers. It has no password: any program on your computer can use it.
 
 ## Speed
 
-Measured on a laptop RTX 3060 (6 GB): 3 to 3.7x real time at 10 steps, first sound after about 0.2 s, and
-16 s to load. The page shows the speed of each line on your machine.
+Measured on a laptop RTX 3060 (6 GB) at 10 steps, with the model loaded and warmed up: 3 to 3.7x real time, and the
+first audio received after about 0.2 s. Loading took 16 s. It's slower while something else uses the card. The page
+shows the speed of each line on your machine.
 
 ## Known limits
 
 - English only.
 - Up to 400 characters per line; the server cuts off the rest.
 - Now and then a line comes out wrong. Try again with other words, or with another `--seed` in `say.py`.
-- One line is made at a time; other requests wait.
+- One line is made at a time; up to 8 more wait, and beyond that the server answers 503 (busy).
 - Each new `steps` value is prepared on first use: that line is slower, and more card memory stays taken until the
   server stops. Stick to one or two values.
-- If the server fails in the middle of a line, `/stream` just ends early. The console window shows the error.
+- If the server fails in the middle of a line, `/stream` breaks off without its closing chunk, which HTTP clients report
+  as an error. The console window shows why.
 - This covers one take per line. Cloudy's code also makes several takes and keeps the cleanest, and has its own
   mastering and web page; none of that is here. In place of the mastering there is a high-pass filter and a volume
   adjustment.
