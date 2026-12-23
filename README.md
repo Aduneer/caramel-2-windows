@@ -124,7 +124,7 @@ read its answers. It has no password: any program on your computer can use it.
 
 ## Speed
 
-Measured on a laptop RTX 3060 (6 GB) at 10 steps, with the model loaded and warmed up: 3 to 3.7x real time, and the
+Measured on a laptop RTX 3060 (6 GB) at 10 steps, with the model loaded and warmed up: about 3x real time (2.9 to 3.7x), and the
 first audio received after about 0.2 s. Loading took 16 s. It's slower while something else uses the card. The page
 shows the speed of each line on your machine.
 
