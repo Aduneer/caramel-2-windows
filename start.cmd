@@ -6,6 +6,6 @@ if not exist ".venv\Scripts\python.exe" goto missing
 if errorlevel 1 pause
 exit /b
 :missing
-echo Not installed yet: follow "Install" in README.md first.
+echo Not installed yet: double-click install.cmd first.
 pause
 exit /b 1
