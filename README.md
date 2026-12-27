@@ -10,6 +10,16 @@ that apps such as Open WebUI and SillyTavern can speak with, and two Python func
 This is an unofficial port, not affiliated with Cloudy. It was made for
 [Buddy](https://github.com/Aduneer/orbuddy), a local AI companion that speaks with it.
 
+| On a laptop RTX 3060 (6 GB) | |
+|---|---|
+| First sound | after about 0.2 s |
+| Speed | about 3x real time: 10.5 minutes of speech in 3 minutes |
+| Memory on the card | about 3 GB |
+| Loading the model | 16 s |
+| Voices | a female and a male one, in six styles, English only |
+
+That is the only machine it has been measured on. [How it was measured](#speed)
+
 
 
 https://github.com/user-attachments/assets/67dad28e-9490-4a2a-ab95-28f4abde8c03
@@ -29,7 +39,9 @@ and running on the processor are not supported.
 
 ## Install
 
-1. On this page, click **Code**, then **Download ZIP**.
+1. Download the `caramel-2-windows` ZIP from the
+   [latest release](https://github.com/Aduneer/caramel-2-windows/releases/latest). (**Code**, then **Download ZIP** on
+   this page gives you the newest files instead, released or not.)
 2. Right-click the ZIP, choose **Extract All**, and pick a place with a short path, such as `C:\caramel`.
 3. Double-click `install.cmd` in the folder that has `start.cmd`.
 
