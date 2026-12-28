@@ -5,7 +5,8 @@
 
 This folder runs it natively on Windows with an NVIDIA card, without WSL: Cloudy's code, written for Apple's MLX, is
 rewritten here in PyTorch and uses the same weights. You get a small web page, a command line, a local HTTP server
-that apps such as Open WebUI and SillyTavern can speak with, and two Python functions.
+that apps such as [Open WebUI and SillyTavern](#from-other-apps-openais-speech-format) can speak with, and two Python
+functions.
 
 This is an unofficial port, not affiliated with Cloudy. It was made for
 [Buddy](https://github.com/Aduneer/orbuddy), a local AI companion that speaks with it.
@@ -153,15 +154,20 @@ API key, type anything: it isn't checked, and nothing leaves your computer.
 If Open WebUI runs in Docker Desktop, it reaches your computer under another name, which this server refuses unless you
 allow it: start it with `--allow-host host.docker.internal` added, and use `http://host.docker.internal:7861/v1`.
 
-**SillyTavern** (version 1.20.1): Extensions, TTS, provider `OpenAI Compatible`:
+**SillyTavern** (tried with version 1.20.1): Extensions, TTS, provider `OpenAI Compatible`:
 
 - Provider Endpoint: `http://127.0.0.1:7861/v1/audio/speech` (the whole address)
 - Model: `caramel-2`
 - Available Voices: `caramel-2-female,caramel-2-male,caramel-2-female-happy` and whichever others you like
-- Speed: leave it at 1
+- Speed: leave it at 1. To hear it faster, use **Audio Playback Speed**, further up
+- Then tick **Enabled**, open a chat, and pick a voice for each character at the bottom
 
-These settings come from the source code of both apps, and requests of the same form were tried here. The apps
-themselves were not run, and neither was Docker.
+Also tick **Narrate by paragraphs (when not streaming)**. SillyTavern waits for the whole sound before it plays: here a
+greeting of 785 characters in one paragraph took 15 seconds to start, and a short paragraph about one.
+
+The SillyTavern settings were tried in the app itself, on Windows without Docker: both voices, a style, paragraphs and
+the playback speed. The ones for Open WebUI come from its source code, and requests of the same form were tried here,
+but the app was not run. Neither was Docker.
 
 What it understands:
 
